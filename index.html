@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>人情世故段位测试</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: linear-gradient(145deg, #f9f5f0 0%, #f0e9e0 100%); min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 16px 12px 32px; }
+    .app-container { max-width: 480px; width: 100%; background: rgba(255, 255, 255, 0.75); backdrop-filter: blur(20px); border-radius: 36px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); padding: 28px 20px 24px; border: 1px solid rgba(255, 255, 255, 0.6); }
+    h1 { font-size: 26px; font-weight: 700; color: #2d2418; display: flex; align-items: center; gap: 6px; }
+    .subhead { font-size: 14px; color: #8b7a66; margin-top: 6px; border-left: 3px solid #c9b29b; padding-left: 12px; }
+    .card { background: #ffffffd9; border-radius: 28px; padding: 20px 18px; margin-top: 20px; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.08); border: 1px solid #f0e5d8; }
+    .input-group label { font-size: 13px; font-weight: 600; color: #5e5040; display: block; margin-bottom: 6px; }
+    .input-group input { width: 100%; padding: 16px 18px; border-radius: 60px; border: 1.5px solid #e2d7cb; font-size: 16px; outline: none; }
+    .btn { border: none; background: #2d2418; color: white; font-weight: 600; font-size: 17px; padding: 16px 22px; border-radius: 60px; width: 100%; cursor: pointer; }
+    .btn-secondary { background: #ffffff; color: #2d2418; border: 1.5px solid #e2d7cb; }
+    .hidden { display: none !important; }
+    .progress-bar { height: 4px; background: #e2d7cb; border-radius: 10px; margin: 18px 0 10px; }
+    .progress-fill { height: 100%; width: 0%; background: #b8a48e; border-radius: 10px; transition: width 0.3s ease; }
+    .question-text { font-size: 19px; font-weight: 600; margin-bottom: 24px; }
+    .options { display: flex; flex-direction: column; gap: 12px; }
+    .option-item { background: #faf7f3; border-radius: 60px; padding: 16px 20px; border: 1.5px solid #ece3d9; cursor: pointer; display: flex; align-items: center; gap: 12px; }
+    .option-item.selected { background: #2d2418; border-color: #2d2418; color: white; }
+    .option-letter { width: 28px; height: 28px; border-radius: 30px; background: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #5e5040; }
+    .option-item.selected .option-letter { background: #ffffff30; color: white; }
+    .nav-buttons { display: flex; gap: 12px; margin-top: 24px; }
+    .result-score { font-size: 56px; font-weight: 800; color: #b8a48e; }
+    .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #2d2418; color: white; padding: 12px 24px; border-radius: 40px; opacity: 0; transition: 0.2s; }
+    .toast.show { opacity: 1; bottom: 50px; }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <div id="redeemPage">
+    <h1>🧧 人情世故</h1>
+    <div class="subhead">段位测试 · 看懂你的处世通透度</div>
+    <div class="card">
+      <div class="input-group">
+        <label>🔑 输入兑换码</label>
+        <input type="text" id="redeemInput" placeholder="例如: RENQING888" autocapitalize="characters">
+      </div>
+      <button class="btn" id="redeemBtn">开始测试 →</button>
+    </div>
+  </div>
+
+  <div id="quizPage" class="hidden">
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div style="font-size:13px; margin-bottom:12px; color:#8b7a66;" id="qCounter"></div>
+    <div class="question-text" id="questionText"></div>
+    <div class="options" id="optionsContainer"></div>
+    <div class="nav-buttons">
+      <button class="btn btn-secondary" id="prevBtn">← 上一题</button>
+      <button class="btn" id="nextBtn">下一题 →</button>
+    </div>
+  </div>
+
+  <div id="resultPage" class="hidden">
+    <div style="font-size:13px; color:#b8a48e;">🎖️ 你的处世段位</div>
+    <div style="font-size:28px; font-weight:800; margin:8px 0;" id="resultTitle"></div>
+    <div class="result-score" id="resultScore"></div>
+    <div style="background:#faf7f3; padding:18px; border-radius:24px; line-height:1.6; margin-top:16px;" id="resultDesc"></div>
+    <div class="nav-buttons" style="margin-top:30px;">
+      <button class="btn" onclick="location.reload()">🔄 重新测试</button>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+  // 你的专属配置已写死，无需修改
+  const SUPABASE_URL = 'https://nukxgxcvcnqgpiygtfu.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_i9C_K0t1mYHyHWGsW9-NLQ_0WKgBCT-';
+  
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const QUESTIONS = [
+    { text: '很久不联系的普通朋友，突然找你借大钱，你会？', options: [{ t: '不好意思拒绝，会借一点', s: 3 }, { t: '直接委婉找借口拒绝', s: 4 }, { t: '先问用途，犹豫再三再决定', s: 2 }, { t: '果断拒绝，不内耗', s: 1 }] },
+    { text: '饭局上有人当众开你尴尬玩笑，你会？', options: [{ t: '尴尬笑笑，忍过去', s: 1 }, { t: '顺势自嘲化解，不得罪人', s: 4 }, { t: '当场轻微怼回去，表明不爽', s: 3 }, { t: '沉默冷脸，气氛僵持', s: 2 }] },
+    { text: '同事总习惯性把杂活推给你做，你会？', options: [{ t: '默默帮忙，怕闹僵', s: 1 }, { t: '偶尔拒绝，偶尔妥协', s: 2 }, { t: '温柔划清边界，只做分内事', s: 4 }, { t: '直接摆烂，坚决不接', s: 3 }] },
+    { text: '别人对你客气，你会下意识？', options: [{ t: '加倍客气、过度礼貌', s: 1 }, { t: '平等回应、不卑不亢', s: 4 }, { t: '有点拘谨、不知所措', s: 2 }, { t: '顺其自然，不太在意', s: 3 }] },
+    { text: '不熟的人结婚发请柬，你不想去，会？', options: [{ t: '硬着头皮随礼到场', s: 1 }, { t: '礼貌推脱，不随礼', s: 4 }, { t: '只随小红包不去现场', s: 2 }, { t: '假装没看见、不回复', s: 3 }] },
+    { text: '群里有人吵架站队，你会？', options: [{ t: '赶紧围观、不敢说话', s: 1 }, { t: '中立不站队、不掺和', s: 4 }, { t: '帮熟悉的人说话', s: 2 }, { t: '主动调解气氛', s: 3 }] },
+    { text: '朋友找你吐槽别人，你会？', options: [{ t: '跟着一起吐槽附和', s: 2 }, { t: '倾听不评价，不当传话筒', s: 4 }, { t: '劝对方大度一点', s: 1 }, { t: '转移话题、避开矛盾', s: 3 }] },
+    { text: '被人误会、冤枉你，你会？', options: [{ t: '拼命解释、急于证明自己', s: 1 }, { t: '问心无愧、懒得多说', s: 4 }, { t: '委屈但不会主动辩解', s: 2 }, { t: '会记在心里、慢慢疏远', s: 3 }] },
+    { text: '别人对你好，你的心态是？', options: [{ t: '总想着加倍回报、怕亏欠', s: 1 }, { t: '礼尚往来、适度回馈', s: 4 }, { t: '顺其自然、随缘相处', s: 3 }, { t: '心里有数、默默记恩', s: 2 }] }
+  ];
+
+  let answers = new Array(9).fill(null);
+  let currIdx = 0;
+  const showToast = (msg) => { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2000); };
+
+  document.getElementById('redeemBtn').onclick = async () => {
+    const code = document.getElementById('redeemInput').value.trim().toUpperCase();
+    if (!code) return showToast('请输入兑换码');
+    
+    showToast('验证中...');
+    
+    try {
+      const { data, error } = await supabaseClient.from('codes').select('*').eq('code', code);
+      
+      if (error) {
+        alert("连接数据库失败，错误原因: " + error.message + "。请检查是否在数据库里执行了授权代码。");
+        return;
+      }
+      
+      if (!data || data.length === 0) {
+        alert("数据库里找不到这个兑换码！请检查输入是否正确，或者确认是否在数据库中插入了 'RENQING888'。");
+        return;
+      }
+
+      const record = data[0];
+      
+      if (record.remaining <= 0) {
+        alert("这个兑换码的次数已经用完了！");
+        return;
+      }
+
+      const { error: updateError } = await supabaseClient.from('codes').update({ remaining: record.remaining - 1 }).eq('code', code);
+      
+      if (updateError) {
+        alert("扣减次数失败，错误原因: " + updateError.message);
+        return;
+      }
+      
+      showToast('验证成功，开始测试');
+      document.getElementById('redeemPage').classList.add('hidden');
+      document.getElementById('quizPage').classList.remove('hidden');
+      renderQ(0);
+      
+    } catch (err) {
+      alert("系统发生未知异常: " + err.message);
+    }
+  };
+
+  function renderQ(idx) {
+    document.getElementById('qCounter').textContent = `第 ${idx + 1} / 9 题`;
+    document.getElementById('progressFill').style.width = `${((idx + 1) / 9) * 100}%`;
+    document.getElementById('questionText').textContent = QUESTIONS[idx].text;
+    const box = document.getElementById('optionsContainer');
+    box.innerHTML = QUESTIONS[idx].options.map((o, i) => `
+      <div class="option-item ${answers[idx] === i ? 'selected' : ''}" onclick="selectOpt(${idx}, ${i})">
+        <span class="option-letter">${String.fromCharCode(65 + i)}</span>
+        <span>${o.t}</span>
+      </div>
+    `).join('');
+    
+    document.getElementById('prevBtn').style.opacity = idx === 0 ? '0.3' : '1';
+    document.getElementById('nextBtn').textContent = idx === 8 ? '完成测试' : '下一题 →';
+  }
+
+  window.selectOpt = (qIdx, oIdx) => {
+    answers[qIdx] = oIdx;
+    renderQ(qIdx);
+  };
+
+  document.getElementById('prevBtn').onclick = () => { if (currIdx > 0) { currIdx--; renderQ(currIdx); } };
+  document.getElementById('nextBtn').onclick = () => {
+    if (answers[currIdx] === null) return showToast('请选择一个选项');
+    if (currIdx === 8) {
+      if (answers.includes(null)) return showToast('还有题目未作答');
+      finishTest();
+    } else {
+      currIdx++; renderQ(currIdx);
+    }
+  };
+
+  function finishTest() {
+    let score = answers.reduce((sum, ans, i) => sum + QUESTIONS[i].options[ans].s, 0);
+    let title, desc;
+    if (score <= 9) { title = "纯白新手·实在心软型"; desc = "你是典型的好人性格，太顾及别人感受，常常委屈自己成全别人。不懂人情套路、不会圆滑处事。"; }
+    else if (score <= 18) { title = "温柔随和·老好人型"; desc = "你待人真诚、性格温和，懂得给别人台阶下。不喜欢冲突、习惯息事宁人，很多事看得通透，但不愿计较。"; }
+    else if (score <= 27) { title = "通透清醒·高情商型"; desc = "你深谙人情世故，但不世故圆滑。会给人留面子、懂说话分寸、会化解尴尬，不得罪人也不委屈自己。"; }
+    else { title = "人间清醒·段位大佬型"; desc = "你早已跳出低级人情内耗，看人极准、遇事不慌。懂得逢人不说真心、遇事藏情绪，面子给足、底线死守。"; }
+
+    document.getElementById('quizPage').classList.add('hidden');
+    document.getElementById('resultPage').classList.remove('hidden');
+    document.getElementById('resultTitle').textContent = title;
+    document.getElementById('resultScore').textContent = score + '/36';
+    document.getElementById('resultDesc').textContent = desc;
+  }
+</script>
+</body>
+</html>
